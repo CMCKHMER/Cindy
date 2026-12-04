@@ -1,10 +1,45 @@
 # Sasha Maid · AI File Organizer Agent
 
 **Your desktop, tidied.** Sasha Maid is a local-first file librarian for
-**Windows, macOS and Linux**. She scans folders recursively, classifies files by
-content and metadata, groups exact / near / visual duplicates, catches damaged
+**Windows, macOS, Linux and Android**. On Android, the app uses the system folder
+picker and only accesses folders you explicitly grant. She scans folders
+recursively, classifies files by content and metadata, groups exact / near /
+visual duplicates, catches damaged
 files, writes descriptive image names and builds a cleanup plan — then waits for
 your approval before touching anything.
+
+---
+
+## Android app (APK)
+
+The Android app wraps the same interface in Capacitor and uses Android's Storage
+Access Framework (SAF) for real file access. No Python server, broad storage
+permission, or `MANAGE_EXTERNAL_STORAGE` permission is used. Android asks you to
+pick each folder; only those granted locations are scanned. Exact duplicate
+checks hash the selected files. Approved rename, organize, review, and trash
+operations use Android document-provider actions; Trash is a recoverable folder
+inside the selected root, and Undo reverses the latest recorded action.
+
+To build and install on an Android device, install **Android Studio**, its
+Android SDK (compile SDK 36 and platform tools), and **JDK 21**. Enable USB
+debugging and connect the device, then from this repository run:
+
+```bash
+npm ci
+npm run android:install
+```
+
+That builds and installs the debug app through ADB. To build an APK for manual
+sideloading instead, run `npm run android:apk`; it is written to
+`android/app/build/outputs/apk/debug/app-debug.apk`. Open the project in Android
+Studio with `npm run android:open` to create a signed release build. The
+`android:sync` command rebuilds the web UI and copies it into the Android project.
+
+Android file providers vary: cloud-backed, read-only, or third-party providers
+may not support every rename/move operation. The app reports provider failures
+instead of silently pretending the operation succeeded. In-app media preview is
+limited to 32 MiB per file on Android; scanning large files for exact duplicates
+can use significant time and battery.
 
 ---
 
@@ -96,10 +131,14 @@ also download the launcher for your OS.
 
 ## Safety contract
 
-- No automatic deletion, overwrite or rename — every destructive action opens an
-  approval dialog and needs a single-use token.
-- Batches run as `backup → apply → journal`; every operation has an undo entry
-  that restores files *and* review state.
+- Nothing is deleted, overwritten, or renamed automatically. Ordinary destructive
+  actions require explicit approval and a single-use token.
+- Permanent delete is a separate, typed-phrase action: it creates no backup/trash
+  copy and cannot be undone in Sasha Maid (it is not a secure disk-wipe guarantee).
+- OS-critical, credential, and system/app-configuration paths are excluded from
+  scans and mutations. Sasha never assumes a file is “not needed”; the user chooses.
+- Reversible batches run as `backup → apply → journal`; undo restores files and
+  review state.
 - OS-critical paths (`C:\Windows`, `/System`, `/usr`, `/etc`, `/boot`, …) are
   rejected before any worker starts.
 - Inference is local (ONNX Runtime). Dropped files are hashed with WebCrypto in
@@ -130,7 +169,8 @@ docker compose up --build
 
 - `src/` — React + Vite + Tailwind UI: seeded demo workspace plus a separate
   **Live disk** screen connected to the local API for real scans, duplicate review,
-  approved file operations, and undo; also analytics, explorer, reports and settings.
+  inline image/audio/video/PDF/text previews, approved file operations, and undo;
+  also analytics, explorer, reports and settings.
 - `src/lib/engine.ts` — classification, naming, SHA-256 / pHash / text similarity,
   natural-language intents, benchmark, live diagnostics.
 - `src/state/store.tsx` — operation journal, reversible patches, resumable scan,
